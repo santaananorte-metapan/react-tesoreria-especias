@@ -1,0 +1,9 @@
+@media print {
+  @page {
+    size: letter;
+    margin: 2cm;
+  }
+  .no-imprimir {
+    display: none !important;
+  }
+}

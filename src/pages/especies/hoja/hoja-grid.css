@@ -1,0 +1,84 @@
+/* Ajustes de Tabulator para que se vea como una hoja de cálculo dentro de TailAdmin */
+.hoja-grid.tabulator {
+  font-size: 13px;
+  border: 1px solid var(--color-gray-200);
+  border-radius: 12px;
+  background: white;
+  font-variant-numeric: tabular-nums;
+}
+.dark .hoja-grid.tabulator {
+  border-color: var(--color-gray-800);
+  background: var(--color-gray-900);
+  color: var(--color-gray-300);
+}
+.hoja-grid .tabulator-header {
+  background: var(--color-gray-50);
+  border-bottom: 1px solid var(--color-gray-200);
+  font-weight: 600;
+  color: var(--color-gray-600);
+}
+.dark .hoja-grid .tabulator-header,
+.dark .hoja-grid .tabulator-header .tabulator-col {
+  background: var(--color-gray-800);
+  color: var(--color-gray-300);
+  border-color: var(--color-gray-700);
+}
+.hoja-grid .tabulator-row {
+  min-height: 30px;
+}
+.hoja-grid .tabulator-row .tabulator-cell {
+  padding: 5px 8px;
+  border-right: 1px solid var(--color-gray-100);
+}
+.dark .hoja-grid .tabulator-row {
+  background: var(--color-gray-900);
+  border-color: var(--color-gray-800);
+  color: var(--color-gray-300);
+}
+.dark .hoja-grid .tabulator-row .tabulator-cell {
+  border-color: var(--color-gray-800);
+}
+.hoja-grid .tabulator-row.tabulator-row-even {
+  background: var(--color-gray-25, #fcfcfd);
+}
+.dark .hoja-grid .tabulator-row.tabulator-row-even {
+  background: rgb(255 255 255 / 0.02);
+}
+.hoja-grid .tabulator-row.fila-sugerida .tabulator-cell {
+  color: var(--color-gray-400);
+  font-style: italic;
+}
+.hoja-grid .tabulator-row.fila-error {
+  background: rgb(240 68 56 / 0.08) !important;
+}
+.hoja-grid .tabulator-row.fila-salto .tabulator-cell[tabulator-field="del"] {
+  box-shadow: inset 0 0 0 2px var(--color-warning-500, #f79009);
+}
+.hoja-grid .tabulator-range-overlay .tabulator-range.tabulator-range-active {
+  border-color: var(--color-brand-500);
+}
+.hoja-grid .tabulator-range-overlay .tabulator-range-cell-active {
+  border-color: var(--color-brand-500);
+}
+.hoja-grid .tabulator-cell.tabulator-editing input,
+.hoja-grid .tabulator-cell.tabulator-editing select {
+  background: white;
+  color: var(--color-gray-900);
+}
+.hoja-grid .estado {
+  font-weight: 700;
+}
+.hoja-grid .estado-guardada { color: var(--color-success-500, #12b76a); }
+.hoja-grid .estado-guardando,
+.hoja-grid .estado-pendiente { color: var(--color-gray-400); }
+.hoja-grid .estado-borrador { color: var(--color-warning-500, #f79009); }
+.hoja-grid .estado-sugerida { color: var(--color-gray-400); }
+.hoja-grid .estado-error,
+.hoja-grid .estado-conflicto { color: var(--color-error-500, #f04438); }
+.hoja-grid .tipo-nula {
+  color: var(--color-error-600, #d92d20);
+  font-weight: 600;
+}
+.hoja-grid .tenue {
+  color: var(--color-gray-400);
+}
