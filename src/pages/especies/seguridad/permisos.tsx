@@ -2,7 +2,8 @@ import { PageMeta } from "@/components/shared/page-meta";
 import { api, mensajeError } from "@/lib/api";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { Aviso, btnGris, btnRojoSuave, btnVerde, Encabezado, inputCls, Modal, normalizar, tablaCls } from "./comun";
+import { Aviso, btnGris, btnRojoSuave, btnVerde, Encabezado, inputCls, Modal, normalizar } from "./comun";
+import TablaDatos from "./tabla-datos";
 
 interface Permiso { id: number; nombre: string; descripcion: string | null; del_sistema: boolean; roles: number }
 
@@ -65,29 +66,15 @@ export default function PermisosPage() {
         <input className={`${inputCls} sm:w-[300px]`} placeholder="Buscar permiso..." value={buscar} onChange={(e) => setBuscar(e.target.value)} />
       </div>
 
-      <div className={tablaCls}>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-600 dark:bg-white/5 dark:text-gray-400">
-            <tr><th className="w-20 p-3">ID</th><th className="p-3">Permiso</th><th className="p-3">Descripción</th><th className="p-3">Roles</th><th className="w-44 p-3">Acciones</th></tr>
-          </thead>
-          <tbody>
-            {filtrados.map((p, i) => (
-              <tr key={p.id} className={i % 2 ? "bg-gray-50/60 dark:bg-white/[0.02]" : ""}>
-                <td className="p-3">{p.id}</td>
-                <td className="p-3 font-mono text-xs text-gray-800 dark:text-white/90">{p.nombre}</td>
-                <td className="p-3 text-gray-600 dark:text-gray-400">{p.descripcion ?? "—"}</td>
-                <td className="p-3 text-gray-600 dark:text-gray-400">{p.roles}</td>
-                <td className="p-3">
-                  {p.del_sistema
-                    ? <span className="text-xs text-gray-400">Del sistema</span>
-                    : <button type="button" className={btnRojoSuave} onClick={() => setBorrando(p)}>Eliminar global</button>}
-                </td>
-              </tr>
-            ))}
-            {permisos && filtrados.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-gray-500">No hay registros para mostrar</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <TablaDatos filas={filtrados} clave={(p) => p.id} columnas={[
+        { titulo: "ID", ancho: "80px", orden: (p) => p.id, celda: (p) => p.id },
+        { titulo: "Permiso", orden: (p) => p.nombre, celda: (p) => p.nombre },
+        { titulo: "Descripción", orden: (p) => p.descripcion ?? "", celda: (p) => p.descripcion ?? "—" },
+        { titulo: "Roles", ancho: "90px", orden: (p) => p.roles, celda: (p) => p.roles },
+        { titulo: "Acciones", ancho: "170px", celda: (p) => (p.del_sistema
+          ? <span className="text-xs text-gray-400">Del sistema</span>
+          : <button type="button" className={btnRojoSuave} onClick={() => setBorrando(p)}>Eliminar global</button>) },
+      ]} />
 
       <Modal abierto={nuevo} alCerrar={() => !trabajando && setNuevo(false)} titulo="Agregar permiso"
         descripcion="Formato modulo.accion en minúsculas. Un permiso nuevo no hace nada en el sistema hasta que una pantalla lo use; aparece en «Otros» en la matriz de cada rol.">

@@ -11,7 +11,6 @@ export const btnGris = "rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-medium t
 export const btnAzulSuave = "rounded-md bg-blue-50 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-400";
 export const btnRojoSuave = "rounded-md bg-red-50 px-3 py-1.5 text-sm text-red-600 hover:bg-red-100 disabled:opacity-40 dark:bg-red-500/10 dark:text-red-400";
 export const inputCls = "h-[42px] w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
-export const tablaCls = "overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-white/[0.03]";
 
 export function Encabezado({ titulo, subtitulo, acciones }: { titulo: string; subtitulo?: string; acciones?: ReactNode }) {
   return (

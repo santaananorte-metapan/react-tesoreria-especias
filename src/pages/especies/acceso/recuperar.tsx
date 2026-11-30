@@ -37,10 +37,10 @@ export default function RecuperarPage() {
           <Link to="/signin" className={botonAcceso}>Volver a iniciar sesión</Link>
         </div>
       ) : (
-        <form onSubmit={(e) => void enviar(e)} className="space-y-5" noValidate>
+        <form onSubmit={(e) => void enviar(e)} className="space-y-5" noValidate autoComplete="off">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700" htmlFor="dato">Usuario o correo *</label>
-            <input id="dato" type="text" autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={100}
+            <input id="dato" name="campo-recuperar" type="text" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100}
               value={dato} className={campoAcceso(error)} onChange={(e) => { setDato(e.target.value); if (error) setError(""); }} />
             {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
           </div>

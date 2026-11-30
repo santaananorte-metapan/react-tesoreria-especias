@@ -2,10 +2,14 @@ import { PageMeta } from "@/components/shared/page-meta";
 import { api, mensajeError } from "@/lib/api";
 import { cn } from "@/utils";
 import { useEffect, useState, type FormEvent } from "react";
-import { Aviso, btnAzulSuave, btnGris, btnVerde, Encabezado, inputCls, Modal, normalizar, tablaCls } from "./comun";
+import { Aviso, btnAzulSuave, btnGris, btnVerde, Encabezado, inputCls, Modal, normalizar } from "./comun";
+import TablaDatos from "./tabla-datos";
 
 interface Usuario { id: number; nombre: string; usuario: string; email: string | null; estado: boolean; rol: string | null; ultimo_acceso: string | null; distritos: number[] }
 interface Rol { id: number; nombre: string }
+
+// "2026-11-30 11:08" → "30-11-2026 11:08"
+const fechaHora = (v: string | null) => (v ? `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)} ${v.slice(11, 16)}` : "Nunca");
 
 const vacio = { nombre: "", usuario: "", email: "", password: "", rol: "", estado: true, distritos: [] as number[] };
 
@@ -67,35 +71,20 @@ export default function UsuariosPage() {
         <input className={`${inputCls} sm:w-[300px]`} placeholder="Buscar..." value={buscar} onChange={(e) => setBuscar(e.target.value)} />
       </div>
 
-      <div className={tablaCls}>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-600 dark:bg-white/5 dark:text-gray-400">
-            <tr>
-              <th className="w-16 p-3">ID</th><th className="p-3">Nombre</th><th className="p-3">Usuario</th><th className="p-3">Rol</th><th className="p-3">Correo</th>
-              <th className="p-3">Estado</th><th className="p-3">Último acceso</th><th className="w-28 p-3 text-center">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtrados.map((u, i) => (
-              <tr key={u.id} className={cn(i % 2 && "bg-gray-50/60 dark:bg-white/[0.02]", !u.estado && "text-gray-400")}>
-                <td className="p-3">{u.id}</td>
-                <td className="p-3 font-medium text-gray-800 dark:text-white/90">{u.nombre}</td>
-                <td className="p-3 font-mono text-xs">{u.usuario}</td>
-                <td className="p-3">{u.rol ?? "Sin rol"}</td>
-                <td className="p-3">{u.email ?? "—"}</td>
-                <td className="p-3">
-                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", u.estado ? "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400" : "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400")}>
-                    {u.estado ? "Activo" : "Inactivo"}
-                  </span>
-                </td>
-                <td className="p-3 text-gray-600 dark:text-gray-400">{u.ultimo_acceso ?? "Nunca"}</td>
-                <td className="p-3 text-center"><button type="button" className={btnAzulSuave} onClick={() => abrir(u)}>Editar</button></td>
-              </tr>
-            ))}
-            {usuarios && filtrados.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-gray-500">No hay registros para mostrar</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <TablaDatos filas={filtrados} clave={(u) => u.id} atenuada={(u) => !u.estado} columnas={[
+        { titulo: "ID", ancho: "70px", orden: (u) => u.id, celda: (u) => u.id },
+        { titulo: "Nombre", orden: (u) => u.nombre, celda: (u) => u.nombre },
+        { titulo: "Usuario", orden: (u) => u.usuario, celda: (u) => u.usuario },
+        { titulo: "Rol", ancho: "130px", orden: (u) => u.rol ?? "", celda: (u) => u.rol ?? "Sin rol" },
+        { titulo: "Correo", orden: (u) => u.email ?? "", celda: (u) => u.email ?? "—" },
+        { titulo: "Estado", ancho: "110px", orden: (u) => (u.estado ? 1 : 0), celda: (u) => (
+          <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", u.estado ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700")}>
+            {u.estado ? "Activo" : "Inactivo"}
+          </span>
+        ) },
+        { titulo: "Último acceso", ancho: "160px", orden: (u) => u.ultimo_acceso ?? "", celda: (u) => fechaHora(u.ultimo_acceso) },
+        { titulo: "Acciones", ancho: "110px", celda: (u) => <button type="button" className={btnAzulSuave} onClick={() => abrir(u)}>Editar</button> },
+      ]} />
 
       <Modal abierto={editando !== null} alCerrar={() => !guardando && setEditando(null)}
         titulo={editando === "nuevo" ? "Crear usuario" : `Editar ${editando?.nombre ?? ""}`}>

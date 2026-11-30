@@ -38,7 +38,14 @@ interface Props<F extends FilaBase> {
   // editable, pero sin la fila vacía al final (las filas vienen dadas, p. ej. una por especie)
   sinFilaNueva?: boolean;
   alto?: string;
+  // filas que se reordenan arrastrando la manija ⠿ (recibe las filas en el orden nuevo y la que se movió)
+  onMover?: (filas: F[], movida: F) => void;
 }
+
+const columnaManija: ColumnDefinition = {
+  title: "", field: "_mover", rowHandle: true, formatter: "handle", width: 30, minWidth: 30, hozAlign: "center",
+  headerSort: false, resizable: false, editable: false, tooltip: () => "Arrastre para cambiar el orden",
+};
 
 const ESTADOS: Record<string, [string, string]> = {
   guardada: ["●", "Guardada"],
@@ -80,6 +87,20 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
     const vacia = (d: F) => d.estado === "nueva";
     const nueva = () => ({ uuid: nuevaId(), estado: "nueva", error: null, version: null, ...actual.current.filaNueva() }) as F;
 
+    // las casillas ✓/✕ cambian con un solo clic (sin abrir el editor de casilla vacía)
+    const conUnClic = (c: ColumnDefinition): ColumnDefinition => {
+      if (c.editor !== "tickCross") return c;
+      const permitido = c.editable;
+      return {
+        ...c, editor: undefined, editable: false, cssClass: `${c.cssClass ?? ""} celda-casilla`.trim(),
+        cellClick: (_e, cell) => {
+          if (!puedeEditar) return;
+          if (typeof permitido === "function" && !permitido(cell)) return;
+          void cell.setValue(!cell.getValue());
+        },
+      };
+    };
+
     const tabla = new Tabulator(el, {
       data: [...actual.current.filas.map((f) => ({ ...f })), ...(conNueva ? [nueva()] : [])],
       index: "uuid",
@@ -88,7 +109,8 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       placeholder: "Sin filas",
       rowHeader: { formatter: "rownum", headerSort: false, hozAlign: "center", resizable: false, frozen: true, width: 46 },
       columnDefaults: { headerSort: false, resizable: true, editable: () => puedeEditar },
-      columns: local ? actual.current.columnas : [columnaEstado, ...actual.current.columnas],
+      columns: [...(actual.current.onMover ? [columnaManija] : []), ...(local ? [] : [columnaEstado]), ...actual.current.columnas.map(conUnClic)],
+      movableRows: !!actual.current.onMover,
       selectableRange: 1,
       selectableRangeColumns: true,
       selectableRangeRows: true,
@@ -140,6 +162,16 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       asegurarFinal();
     };
 
+    tabla.on("rowMoved", (row: RowComponent) => {
+      // la fila vacía para escribir queda siempre al final (después de que la grilla termina de mover)
+      window.setTimeout(() => {
+        const vaciaFila = tabla.getRows().find((r) => vacia(datos(r)));
+        const ultima = tabla.getRows().at(-1);
+        if (vaciaFila && ultima && vaciaFila !== ultima) vaciaFila.move(ultima, true);
+      }, 0);
+      if (vacia(datos(row))) return;
+      actual.current.onMover?.((tabla.getData() as F[]).filter((f) => !vacia(f)), { ...datos(row) });
+    });
     tabla.on("cellEdited", (cell: CellComponent) => cambiar(cell.getRow(), cell.getField()));
     tabla.on("historyUndo", (accion: string, comp: CellComponent | RowComponent) => {
       if (accion === "cellEdit") cambiar((comp as CellComponent).getRow(), (comp as CellComponent).getField());
@@ -231,6 +263,13 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
     };
     el.addEventListener("keydown", alTeclear, true);
 
+    // la fila vacía del final no se arrastra
+    const alPresionar = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest(".tabulator-row-handle, [tabulator-field='_mover']") && t.closest(".fila-sugerida")) e.stopPropagation();
+    };
+    el.addEventListener("mousedown", alPresionar, true);
+
     // al pegar un bloque más largo que las filas que quedan, se agregan filas vacías antes
     const alPegar = (e: ClipboardEvent) => {
       if (!conNueva) return;
@@ -275,6 +314,7 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
 
     return () => {
       el.removeEventListener("keydown", alTeclear, true);
+      el.removeEventListener("mousedown", alPresionar, true);
       el.removeEventListener("paste", alPegar, true);
       tabla.destroy();
       el.remove();

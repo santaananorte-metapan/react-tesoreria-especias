@@ -2,7 +2,8 @@ import { PageMeta } from "@/components/shared/page-meta";
 import { api, mensajeError } from "@/lib/api";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { Aviso, btnAzulSuave, btnGris, btnRojoSuave, btnVerde, Encabezado, inputCls, Modal, normalizar, tablaCls } from "./comun";
+import { Aviso, btnAzulSuave, btnGris, btnRojoSuave, btnVerde, Encabezado, inputCls, Modal, normalizar } from "./comun";
+import TablaDatos from "./tabla-datos";
 
 interface Rol { id: number; nombre: string; usuarios: number; permisos: number | null }
 
@@ -67,30 +68,18 @@ export default function RolesPage() {
         <input className={`${inputCls} sm:w-[300px]`} placeholder="Buscar..." value={buscar} onChange={(e) => setBuscar(e.target.value)} />
       </div>
 
-      <div className={tablaCls}>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-600 dark:bg-white/5 dark:text-gray-400">
-            <tr><th className="w-20 p-3">ID</th><th className="p-3">Rol</th><th className="p-3">Permisos</th><th className="p-3">Usuarios</th><th className="w-64 p-3 text-center">Acciones</th></tr>
-          </thead>
-          <tbody>
-            {filtrados.map((r, i) => (
-              <tr key={r.id} className={i % 2 ? "bg-gray-50/60 dark:bg-white/[0.02]" : ""}>
-                <td className="p-3">{r.id}</td>
-                <td className="p-3 font-medium text-gray-800 dark:text-white/90">{r.nombre}</td>
-                <td className="p-3 text-gray-600 dark:text-gray-400">{r.permisos === null ? "Acceso total" : r.permisos}</td>
-                <td className="p-3 text-gray-600 dark:text-gray-400">{r.usuarios}</td>
-                <td className="p-3">
-                  <div className="flex justify-center gap-2">
-                    <button type="button" className={btnAzulSuave} onClick={() => void navigate(`/admin/roles/${r.id}/permisos`)}>Editar</button>
-                    <button type="button" className={btnRojoSuave} disabled={r.nombre === "admin"} onClick={() => setBorrando(r)}>Eliminación global</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {roles && filtrados.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-gray-500">No hay registros para mostrar</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <TablaDatos filas={filtrados} clave={(r) => r.id} columnas={[
+        { titulo: "ID", ancho: "80px", orden: (r) => r.id, celda: (r) => r.id },
+        { titulo: "Rol", orden: (r) => r.nombre, celda: (r) => r.nombre },
+        { titulo: "Permisos", orden: (r) => r.permisos ?? 0, celda: (r) => r.permisos },
+        { titulo: "Usuarios", orden: (r) => r.usuarios, celda: (r) => r.usuarios },
+        { titulo: "Acciones", ancho: "260px", celda: (r) => (
+          <div className="flex justify-center gap-2">
+            <button type="button" className={btnAzulSuave} onClick={() => void navigate(`/admin/roles/${r.id}/permisos`)}>Editar</button>
+            <button type="button" className={btnRojoSuave} disabled={r.nombre === "admin"} onClick={() => setBorrando(r)}>Eliminación global</button>
+          </div>
+        ) },
+      ]} />
 
       <Modal abierto={nuevo} alCerrar={() => !trabajando && setNuevo(false)} titulo="Nuevo rol"
         descripcion="Use minúsculas, números y guion bajo. Después se eligen sus permisos.">

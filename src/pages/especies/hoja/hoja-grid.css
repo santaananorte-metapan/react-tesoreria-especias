@@ -82,3 +82,6 @@
 .hoja-grid .tenue {
   color: var(--color-gray-400);
 }
+
+/* casillas ✓/✕: un clic las cambia */
+.hoja-grid .celda-casilla { cursor: pointer; }
