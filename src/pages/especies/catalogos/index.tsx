@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { ColumnDefinition } from "tabulator-tables";
 import GrillaEditable, { type FilaBase, type GrillaApi } from "../comun/grilla-editable";
-import { selectCls, tarjetaCls, useCatalogos } from "../comun/utiles";
-import { Modal } from "../seguridad/comun";
+import { selectCls, tarjetaCls, useCatalogos, useAviso } from "../comun/utiles";
+import { Ayuda, type TextoAyuda } from "../comun/ayuda";
+import { Confirmar } from "../comun/confirmar";
 
 const PESTANAS = [
   { id: "especies", nombre: "1. Especies y valores" },
@@ -26,7 +27,7 @@ export default function CatalogosPage() {
       <PageMeta title="Catálogos y tarifas · Control de Especies" description="Especies, valores, configuración por distrito y tarifas" />
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold text-gray-800 dark:text-white/90">Catálogos y tarifas</h1>
-        <Ayuda pestana={pestana} />
+        <AyudaPestana pestana={pestana} />
       </div>
       <div className="flex gap-1 border-b border-gray-200 dark:border-gray-800">
         {PESTANAS.map((p) => (
@@ -44,7 +45,7 @@ export default function CatalogosPage() {
 }
 
 // Explicación de cada pestaña y de cada columna (botón «¿Cómo funciona?»)
-const AYUDA: Record<string, { titulo: string; intro: string; puntos: [string, string][] }> = {
+const AYUDA: Record<string, TextoAyuda> = {
   especies: {
     titulo: "Especies y valores",
     intro: "El catálogo general, igual para todos los distritos: qué especies existen y de qué valores ($) se compran.",
@@ -52,6 +53,7 @@ const AYUDA: Record<string, { titulo: string; intro: string; puntos: [string, st
       ["Especie", "Nombre de la especie municipal. Para agregar una, escriba en la fila vacía del final."],
       ["Se lleva en unidades", "Marcado si se cuenta por unidades sin valor facial (por ejemplo carnés); sin marcar si tiene valores en dólares."],
       ["Activa", "Desmarque para dejar de usarla. Una especie con movimientos no se borra: se desactiva."],
+      ["Borrar", "Solo aparece en especies que no se han usado en nada (sin compras, movimientos ni filas en la Hoja de cuadre). Borra la especie con sus valores, tarifas y configuración por distrito."],
       ["⠿ (arrastrar)", "Arrastre la fila para cambiar la posición de la especie en las listas del sistema. Se guarda al soltarla."],
       ["Valores", "Haga clic para ver sus valores a la derecha y agregar uno nuevo (por ejemplo $1.14). Un valor nuevo aparece luego en «Tarifas» de cada distrito para ponerle precio."],
     ],
@@ -77,38 +79,19 @@ const AYUDA: Record<string, { titulo: string; intro: string; puntos: [string, st
       ["P. de venta", "Lo que paga el contribuyente. Vacío = «no se vende» (especies de control interno)."],
       ["Rótulo en reportes", "Texto que sale en los reportes, por ejemplo «DE 30 COLONES $3.43». Vacío = «DE $valor»."],
       ["Siempre en reportes", "Marcado: la fila sale en los reportes aunque ese mes no tenga movimientos. Sin marcar: solo sale cuando tiene datos."],
-      ["Vigente desde", "Fecha desde la que rige el precio. Pase el cursor encima para ver el historial."],
+      ["Vigente desde", "Fecha desde la que rige el precio. Pase el cursor encima para ver el historial. Si la última versión se guardó con una fecha equivocada (p. ej. hoy y debía ser el 1 de noviembre), haga doble clic en la fecha y corríjala: no cambia los precios ni crea otra versión."],
       ["Los cambios rigen desde", "Cambiar un precio o rótulo crea una versión nueva desde esa fecha; los meses cerrados nunca cambian."],
       ["Recalcular", "Marcado: lo ya registrado desde esa fecha en meses abiertos se recalcula con el precio nuevo."],
     ],
   },
 };
 
-function Ayuda({ pestana }: { pestana: string }) {
-  const [abierta, setAbierta] = useState(false);
+function AyudaPestana({ pestana }: { pestana: string }) {
   const a = AYUDA[pestana];
-  if (!a) return null;
-  return (
-    <>
-      <button type="button" onClick={() => setAbierta(true)}
-        className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-600 hover:bg-brand-100">
-        ? ¿Cómo funciona?
-      </button>
-      <Modal abierto={abierta} alCerrar={() => setAbierta(false)} titulo={a.titulo} descripcion={a.intro}>
-        <dl className="max-h-[60vh] space-y-3 overflow-y-auto text-sm">
-          {a.puntos.map(([t, d]) => (
-            <div key={t}>
-              <dt className="font-medium text-gray-800">{t}</dt>
-              <dd className="text-gray-600">{d}</dd>
-            </div>
-          ))}
-        </dl>
-      </Modal>
-    </>
-  );
+  return a ? <Ayuda ayuda={a} /> : null;
 }
 
-interface Especie extends FilaBase { id: number | null; nombre: string | null; unidades: boolean; activa: boolean; orden: number | null; denominaciones: Valor[] }
+interface Especie extends FilaBase { id: number | null; nombre: string | null; unidades: boolean; activa: boolean; orden: number | null; denominaciones: Valor[]; usada?: boolean }
 interface Valor { id: number; valor: string; descripcion: string | null; activa: boolean; usada?: boolean }
 
 function Especies() {
@@ -118,6 +101,7 @@ function Especies() {
   const [nuevoValor, setNuevoValor] = useState("");
   const [editando, setEditando] = useState<{ id: number; valor: string } | null>(null);
   const [borrando, setBorrando] = useState<number | null>(null);
+  const [borrandoEspecie, setBorrandoEspecie] = useState<Especie | null>(null);
   const grilla = useRef<GrillaApi<Especie> | null>(null);
 
   const cargar = () => void api<Omit<Especie, "uuid" | "estado">[]>("/admin/especies").then((r) => {
@@ -172,6 +156,19 @@ function Especies() {
     setBorrando(null);
   };
 
+  // borra una especie que no se ha usado en nada (sin compras ni movimientos); con ella sus valores y tarifas
+  const borrarEspecie = async (f: Especie) => {
+    setBorrandoEspecie(null);
+    setAviso(null);
+    try {
+      await api(`/admin/especies/${String(f.id)}`, { method: "DELETE" });
+      if (elegida === f.id) setElegida(null);
+      cargar();
+    } catch (e) {
+      setAviso(errorDe(e));
+    }
+  };
+
   // orden general: se guarda la posición de todas las especies ya creadas
   const mover = async (orden: Especie[]) => {
     setAviso(null);
@@ -193,19 +190,34 @@ function Especies() {
       formatter: (c) => ((c.getRow().getData() as Especie).denominaciones ?? []).map((d) => `$${Number(d.valor).toFixed(2)}`).join(" · "),
       cellClick: (_e, c) => setElegida((c.getRow().getData() as Especie).id),
     },
+    {
+      title: "", field: "usada", width: 80, editable: false, headerSort: false, hozAlign: "center",
+      formatter: (c) => {
+        const f = c.getRow().getData() as Especie;
+        return f.id && f.usada === false ? '<span class="text-red-600 hover:underline cursor-pointer">Borrar</span>' : "";
+      },
+      cellClick: (_e, c) => {
+        const f = c.getRow().getData() as Especie;
+        if (f.id && f.usada === false) setBorrandoEspecie(f);
+      },
+    },
   ];
 
   return (
     <div className="flex min-h-0 flex-1 gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         {aviso && <p className="text-sm text-error-600">{aviso}</p>}
+        <Confirmar abierto={!!borrandoEspecie} titulo="Borrar especie" alCancelar={() => setBorrandoEspecie(null)}
+          alConfirmar={() => borrandoEspecie && borrarEspecie(borrandoEspecie)}>
+          ¿Borrar la especie <b>{borrandoEspecie?.nombre}</b>? También se borran sus valores, sus tarifas y su configuración en los distritos. No se puede deshacer.
+        </Confirmar>
         <div className="min-h-0 flex-1">
           <GrillaEditable<Especie> key={filas.filter((f) => f.id).length} columnas={columnas} filas={filas} puedeEditar apiRef={grilla}
             filaNueva={() => ({ id: null, nombre: null, unidades: false, activa: true, orden: null, denominaciones: [] })}
             onCambio={(f) => (f.nombre ? void guardar(f) : grilla.current?.actualizar(f.uuid, { estado: "borrador" }))}
             onMover={(orden) => void mover(orden)} />
         </div>
-        <p className="text-xs text-gray-400">Arrastre ⠿ para cambiar el orden. Haga clic en la columna «Valores» para ver y agregar los valores de una especie. Una especie usada no se borra: se desactiva.</p>
+        <p className="text-xs text-gray-400">Arrastre ⠿ para cambiar el orden. Haga clic en la columna «Valores» para ver y agregar los valores de una especie. «Borrar» aparece solo en especies que no se han usado en nada; una especie usada no se borra: se desactiva.</p>
       </div>
       <aside className={cn(tarjetaCls, "w-80 shrink-0 space-y-2 self-start")}>
         {!especie && <p className="text-sm text-gray-500">Elija una especie para ver sus valores.</p>}
@@ -221,13 +233,7 @@ function Especies() {
                 ) : (
                   <span className="min-w-0 flex-1">${Number(d.valor).toFixed(2)} {d.descripcion ?? ""}</span>
                 )}
-                {borrando === d.id ? (
-                  <span className="ms-auto flex items-center gap-1 text-xs">
-                    ¿Borrar?
-                    <button type="button" className="rounded bg-red-600 px-2 py-0.5 text-white" onClick={() => void borrarValor(d.id)}>Sí</button>
-                    <button type="button" className="rounded bg-gray-100 px-2 py-0.5" onClick={() => setBorrando(null)}>No</button>
-                  </span>
-                ) : editando?.id === d.id ? (
+                {editando?.id === d.id ? (
                   <span className="ms-auto flex items-center gap-1 text-xs">
                     <button type="button" className="rounded bg-brand-500 px-2 py-0.5 text-white" onClick={() => void guardarEdicion()}>Guardar</button>
                     <button type="button" className="rounded bg-gray-100 px-2 py-0.5" onClick={() => setEditando(null)}>Cancelar</button>
@@ -253,6 +259,9 @@ function Especies() {
             <p className="text-xs text-gray-400">Enter agrega el valor. Un valor con especies compradas no se cambia ni se borra: se desactiva.</p>
           </>
         )}
+        <Confirmar abierto={borrando != null} titulo="Borrar valor" alCancelar={() => setBorrando(null)} alConfirmar={() => borrando != null && borrarValor(borrando)}>
+          ¿Borrar el valor <b>${Number(especie?.denominaciones.find((x) => x.id === borrando)?.valor ?? 0).toFixed(2)}</b> de {especie?.nombre}? También se borran sus tarifas en todos los distritos. No se puede deshacer.
+        </Confirmar>
       </aside>
     </div>
   );
@@ -265,7 +274,7 @@ function PorDistrito() {
   const [distrito, setDistrito] = useState<number>(0);
   const [filas, setFilas] = useState<ConfigFila[] | null>(null);
   const grilla = useRef<GrillaApi<ConfigFila> | null>(null);
-  const [avisoOrden, setAvisoOrden] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [avisoOrden, setAvisoOrden] = useAviso();
   const d = distrito || catalogos?.distritos[0]?.id || 0;
 
   useEffect(() => {
@@ -329,7 +338,7 @@ function Tarifas() {
   const [datos, setDatos] = useState<{ cerrado_hasta: string | null; filas: TarifaFila[] } | null>(null);
   const [desde, setDesde] = useState("");
   const [recalcular, setRecalcular] = useState(true);
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [aviso, setAviso] = useAviso();
   const grilla = useRef<GrillaApi<TarifaFila> | null>(null);
   // último orden válido de la grilla (uuid de cada fila), para devolver un arrastre a otra especie
   const ordenValido = useRef<string[]>([]);
@@ -403,6 +412,29 @@ function Tarifas() {
       setAviso({ ok: false, texto: errorDe(e) });
     }
   };
+  // cambia la fecha desde la que rige la versión más reciente (sin crear otra versión ni cambiar precios)
+  const moverVigencia = async (f: TarifaFila, anterior: string) => {
+    setAviso(null);
+    const nueva = f.vigente_desde as string;
+    const fecha = (x: string) => x.split("-").reverse().join("/");
+    try {
+      const r = await api<{ recalculados: number; reemplazadas: number }>(`/admin/distritos/${d}/tarifas/${f.denominacion_id}/vigencia`, { method: "PATCH", body: {
+        desde: anterior, nueva, recalcular,
+      } });
+      // las versiones que quedaron entre la fecha nueva y la anterior fueron reemplazadas por esta
+      const historial = f.historial
+        .filter((h) => h.vigente_desde === anterior || h.vigente_desde < nueva)
+        .map((h) => (h.vigente_desde === anterior ? { ...h, vigente_desde: nueva } : h));
+      grilla.current?.actualizar(f.uuid, { estado: "guardada", error: null, historial });
+      setAviso({ ok: true, texto: `«${f.especie} $${Number(f.valor).toFixed(2)}» ahora rige desde ${fecha(nueva)}${r.reemplazadas ? ` y reemplaza ${r.reemplazadas} versión(es) anterior(es)` : ""}${r.recalculados ? `; se recalcularon ${r.recalculados} registro(s)` : ""}.` });
+    } catch (e) {
+      grilla.current?.actualizar(f.uuid, { estado: "guardada", error: null, vigente_desde: anterior });
+      setAviso({ ok: false, texto: errorDe(e) });
+    }
+  };
+  // solo se cambia la fecha de la versión más reciente (la primera del historial)
+  const fechaEditable = (f: TarifaFila) => !!f.vigente_desde && f.historial[0]?.vigente_desde === f.vigente_desde;
+
   const numero = (v: unknown) => (v === "" || v == null ? null : Number(v));
   const columnas: ColumnDefinition[] = [
     { title: "Especie", field: "especie", editable: false, minWidth: 200 },
@@ -413,7 +445,8 @@ function Tarifas() {
     { title: "Siempre en reportes", field: "en_reporte", editor: "tickCross", formatter: "tickCross", hozAlign: "center", width: 150,
       editable: (c) => !!(c.getRow().getData() as TarifaFila).vigente_desde },
     {
-      title: "Vigente desde", field: "vigente_desde", editable: false, width: 120,
+      title: "Vigente desde", field: "vigente_desde", width: 130, editor: "date",
+      editable: (c) => fechaEditable(c.getRow().getData() as TarifaFila),
       formatter: (c) => ((c.getValue() as string | null) ?? "").split("-").reverse().join("/"),
       tooltip: (_e, c) => (c.getRow().getData() as TarifaFila).historial.map((h) => `${h.vigente_desde.split("-").reverse().join("/")}: costo ${h.precio_costo}, venta ${h.precio_venta ?? "—"}`).join("\n"),
     },
@@ -434,13 +467,15 @@ function Tarifas() {
         </label>
         {datos.cerrado_hasta && <span className="pb-2 text-xs text-gray-400">Cerrado hasta {datos.cerrado_hasta.split("-").reverse().join("/")}</span>}
       </div>
-      {aviso && <p className={cn("text-sm", aviso.ok ? "text-success-600" : "text-error-600")}>{aviso.texto}</p>}
+      {/* el renglón del aviso siempre ocupa su lugar: así la tabla no cambia de alto al guardar */}
+      <p className={cn("min-h-5 text-sm", aviso?.ok ? "text-success-600" : "text-error-600")}>{aviso?.texto}</p>
       <div className="min-h-0 flex-1">
         <GrillaEditable<TarifaFila> key={d} columnas={columnas} filas={datos.filas} puedeEditar sinFilaNueva apiRef={grilla} filaNueva={() => ({})}
-          onCambio={(f, campo) => void (campo === "en_reporte" ? guardarOrden(f.especie_id) : guardar(f))} onMover={mover} />
+          onCambio={(f, campo, anterior) => void (campo === "en_reporte" ? guardarOrden(f.especie_id)
+            : campo === "vigente_desde" ? moverVigencia(f, anterior as string) : guardar(f))} onMover={mover} />
       </div>
       <p className="text-xs text-gray-400">
-        Arrastre ⠿ para ordenar los valores dentro de su especie. Cambiar un precio crea una versión nueva de la tarifa desde la fecha indicada; los meses cerrados nunca cambian. Pase el cursor sobre «Vigente desde» para ver el historial.
+        Arrastre ⠿ para ordenar los valores dentro de su especie. Cambiar un precio crea una versión nueva de la tarifa desde la fecha indicada; los meses cerrados nunca cambian. Pase el cursor sobre «Vigente desde» para ver el historial; doble clic en ella corrige desde cuándo rige la versión más reciente.
       </p>
     </div>
   );

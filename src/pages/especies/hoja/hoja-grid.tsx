@@ -1,4 +1,4 @@
-import { siguiente, usablesDeSerie, num, dinero } from "@/lib/correlativos";
+import { siguiente, usablesDeSerie, num, dinero, filasDesdeNulas, leerNumeros } from "@/lib/correlativos";
 import type { Cuadre, Fila, Hoja, TipoFila } from "@/lib/tipos";
 import { useEffect, useRef, type RefObject } from "react";
 import {
@@ -93,6 +93,17 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
         formatter: (c) => num(c.getValue()),
       },
       {
+        // como la columna de anuladas del Excel: las nulas dentro del tramo vendido; al confirmar, el tramo se separa solo
+        title: "Nulas", field: "nulas", width: 150, editor: "input",
+        editable: (c) => hoja.puede_editar && (c.getRow().getData() as Fila).tipo === "realizacion",
+        formatter: (c) => {
+          const d = c.getRow().getData() as Fila;
+          if (d.nulas) return d.nulas;
+          return d.tipo === "realizacion" && d.estado === "sugerida" ? '<span class="tenue">p. ej. 33700, 33750-33751</span>' : "";
+        },
+        tooltip: () => "Nulas dentro de este tramo (sueltas o rangos, separadas por coma). Al confirmar, el tramo se divide en realizadas y nulas.",
+      },
+      {
         title: "Cantidad", field: "cantidad", width: 96, hozAlign: "right", editable: false,
         formatter: (c) => {
           const d = c.getRow().getData() as Fila;
@@ -149,6 +160,16 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
       history: true,
       // Tab y Shift+Tab los maneja la grilla (confirma y avanza, como Excel)
       keybindings: { navNext: false, navPrev: false },
+      // clic derecho sobre una fila: eliminarla (o todas las filas seleccionadas)
+      rowContextMenu: (_e: MouseEvent, row: RowComponent) => {
+        if (!hoja.puede_editar) return false;
+        const filas: RowComponent[] = filasDelMenu(row);
+        if (!filas.length) return false;
+        return [{
+          label: filas.length > 1 ? `🗑 Eliminar ${filas.length} filas` : "🗑 Eliminar fila",
+          action: () => eliminarFilas(filas),
+        }];
+      },
       rowFormatter: (row) => {
         const d = row.getData() as Fila;
         const el = row.getElement();
@@ -167,6 +188,14 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
       el.classList.toggle("fila-sugerida", d.estado === "sugerida");
       el.classList.toggle("fila-error", d.estado === "error" || d.estado === "conflicto");
       el.classList.toggle("fila-salto", !!d.salto);
+      // la pista gris de «Nulas» solo va en la fila propuesta: se vuelve a dibujar al cambiar de estado
+      // (después del evento en curso y nunca mientras se está escribiendo en esa celda)
+      window.setTimeout(() => {
+        const celda = row.getCell("nulas");
+        if (!celda || celda.getElement().classList.contains("tabulator-editing")) return;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (celda as any)._cell?.layoutElement?.();
+      }, 0);
     };
     const siguienteOrden = (r: RowComponent | false) => {
       const actual = r ? datos(r).orden ?? r.getPosition() : 0;
@@ -175,7 +204,8 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
       return proximo != null && proximo > (actual as number) ? ((actual as number) + proximo) / 2 : (actual as number) + 1;
     };
 
-    // equivalente a =anterior+1: propone la fila siguiente (alternando realizada / nula)
+    // equivalente a =anterior+1: propone el tramo siguiente. Siempre como Realizada: las nulas de un tramo se
+    // anotan en su columna «Nulas» (si de verdad sigue una nula suelta, se cambia el Tipo de la propuesta)
     const proponerSiguiente = (row: RowComponent): RowComponent | null => {
       const d = datos(row);
       if (d.al == null || d.del == null || d.al < d.del || !hoja.puede_editar) return null;
@@ -183,11 +213,9 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
       if (next && (datos(next).estado !== "sugerida" && !vacia(datos(next)))) return null;
       const s = siguiente(d.al, usablesDeSerie(cuadreRef.current, d.serie));
       if (!s) return null;
-      // tras un tramo realizado viene el corte (nula); tras una nula, o al saltar a otro lote, otro tramo realizado
-      const tipo: TipoFila = d.tipo === "realizacion" && !s.salto ? "nula" : "realizacion";
       const propuesta: Partial<Fila> = {
-        estado: "sugerida", error: null, tipo, serie: d.serie, del: s.del, al: tipo === "nula" ? s.del : null,
-        fecha: d.fecha, origen_id: d.origen_id, nota: null, salto: s.salto, version: null,
+        estado: "sugerida", error: null, tipo: "realizacion", serie: d.serie, del: s.del, al: null,
+        fecha: d.fecha, origen_id: d.origen_id, nota: null, nulas: null, salto: s.salto, version: null,
         monto_venta: null, monto_costo: null, cantidad: null, orden: siguienteOrden(row),
       };
       if (next) {
@@ -199,12 +227,91 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
       return row.getNextRow() || null;
     };
 
+    // la cantidad se calcula en el formateador: se vuelve a dibujar cuando cambian Del o Al
+    const refrescarCantidad = (row: RowComponent) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (row.getCell("cantidad") as any)?._cell?.layoutElement?.();
+    };
+
     const enviar = (row: RowComponent) => {
       const d = datos(row);
       if (vacia(d) && d.version == null) return;
       void row.update({ estado: "pendiente", error: null, salto: false, orden: d.orden ?? siguienteOrden(row.getPrevRow()) });
       pintar(row);
       eventos.current.onCambio({ ...datos(row) });
+    };
+
+    // separa un tramo realizado con nulas escritas en su columna: la fila queda con el primer tramo y debajo se
+    // insertan los demás (realizadas y nulas), cada uno guardado aparte, como en el Excel de dos columnas
+    const dividir = async (row: RowComponent): Promise<boolean> => {
+      const d = datos(row);
+      if (d.tipo !== "realizacion" || !d.nulas?.trim()) return false;
+      if (d.del == null || d.al == null) return true; // espera a que el tramo esté completo
+      let partes: ReturnType<typeof filasDesdeNulas>;
+      try {
+        partes = filasDesdeNulas(d.del, d.al, leerNumeros(d.nulas));
+      } catch (e) {
+        void row.update({ estado: "error", error: `Nulas: ${(e as Error).message}` });
+        pintar(row);
+        return true;
+      }
+      const [primera, ...resto] = partes;
+      if (!primera) return true;
+      void row.update({ tipo: primera.tipo, del: primera.del, al: primera.al, nulas: null });
+      refrescarCantidad(row);
+      enviar(row);
+      // los demás tramos van debajo; si abajo hay una fila propuesta, se aprovecha (no se borra: puede tener la marca de selección)
+      let anterior = row;
+      for (const p of resto) {
+        const datosParte: Partial<Fila> = {
+          estado: "pendiente", error: null, tipo: p.tipo, serie: d.serie, del: p.del, al: p.al, fecha: d.fecha,
+          origen_id: d.origen_id, nota: null, nulas: null, salto: false, monto_venta: null, monto_costo: null, cantidad: null,
+        };
+        const abajo = anterior.getNextRow();
+        let fila: RowComponent;
+        if (abajo && datos(abajo).estado === "sugerida") {
+          await abajo.update({ ...datosParte, version: null, orden: siguienteOrden(anterior) });
+          fila = abajo;
+        } else {
+          fila = await tabla.addRow({ uuid: nuevaId(), ...datosParte, version: null, orden: siguienteOrden(anterior) }, false, anterior);
+        }
+        pintar(fila);
+        refrescarCantidad(fila);
+        enviar(fila);
+        anterior = fila;
+      }
+      activar(proponerSiguiente(anterior) ?? anterior, "al");
+      return true;
+    };
+
+    // elimina filas (en el servidor quedan como revertidas en la bitácora); Ctrl+Z las recupera
+    const eliminarFilas = (filas: RowComponent[]) => {
+      const primera = filas[0] ? { ...datos(filas[0]) } : null;
+      for (const r of filas) {
+        const fd = { ...datos(r) };
+        void r.delete();
+        if (fd.estado !== "sugerida") eventos.current.onEliminar(fd);
+      }
+      // siempre queda una fila propuesta al final para seguir escribiendo
+      const restantes = tabla.getRows();
+      const ultima = restantes[restantes.length - 1];
+      if (ultima && hoja.puede_editar && datos(ultima).estado !== "sugerida") {
+        activar(proponerSiguiente(ultima) ?? ultima, "al");
+        return;
+      }
+      // si la hoja quedó vacía, se deja una fila propuesta para seguir escribiendo (desde el primer número liberado)
+      if (restantes.length === 0 && hoja.puede_editar) {
+        void tabla.addRow({
+          uuid: nuevaId(), estado: "sugerida", tipo: "realizacion", serie: primera?.serie ?? null, del: primera?.del ?? null, al: null,
+          fecha: primera?.fecha ?? hoja.fecha_defecto, origen_id: null, nota: null, orden: 1, version: null, error: null,
+        }).then((row) => activar(row, "al"));
+      }
+    };
+    // si la fila del clic derecho está dentro de la selección, se toman todas las seleccionadas
+    const filasDelMenu = (row: RowComponent): RowComponent[] => {
+      const enRango: RowComponent[] = tabla.getRanges()[0]?.getRows() ?? [];
+      const filas: RowComponent[] = enRango.includes(row) ? enRango : [row];
+      return filas.filter((r) => !vacia(datos(r)) || datos(r).version != null);
     };
 
     const activar = (row: RowComponent | null, campo: string) => {
@@ -222,6 +329,27 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
       const d = datos(row);
       if (campo === "del" && d.tipo === "nula" && d.al == null && d.del != null) void row.update({ al: d.del });
       if (campo === "tipo" && d.tipo === "nula" && d.al == null && d.del != null) void row.update({ al: d.del });
+      refrescarCantidad(row);
+      // la fila propuesta de abajo hereda la fecha corregida
+      const siguienteFila = row.getNextRow();
+      if (campo === "fecha" && siguienteFila && datos(siguienteFila).estado === "sugerida") void siguienteFila.update({ fecha: d.fecha });
+      if (campo === "tipo" && d.tipo !== "realizacion" && d.nulas) void row.update({ nulas: null });
+      // con nulas escritas en la fila, el tramo se divide en vez de guardarse entero
+      if (["nulas", "del", "al"].includes(campo) && datos(row).nulas?.trim()) {
+        // se separa al terminar la edición (no dentro del evento de la celda que se está cerrando)
+        window.setTimeout(() => {
+          dividir(row).catch((e: unknown) => {
+            void row.update({ estado: "error", error: `No se pudo separar el tramo: ${(e as Error).message}` });
+            pintar(row);
+          });
+        }, 0);
+        return;
+      }
+      // se borró el texto de Nulas: si la fila estaba en rojo por eso, vuelve a quedar como estaba (se guarda el tramo entero)
+      if (campo === "nulas") {
+        if (d.estado === "error" && d.error?.startsWith("Nulas:")) enviar(row);
+        return;
+      }
       enviar(row);
       if (campo === "al") proponerSiguiente(row);
     });
@@ -315,12 +443,7 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
         e.preventDefault();
         e.stopPropagation();
         const rango = tabla.getRanges()[0];
-        const filas = rango ? rango.getRows() : [row];
-        for (const r of filas) {
-          const fd = { ...datos(r) };
-          void r.delete();
-          if (fd.estado !== "sugerida") eventos.current.onEliminar(fd);
-        }
+        eliminarFilas(rango ? rango.getRows() : [row]);
         return;
       }
       // escribir sobre una celda empieza a editarla, como en Excel
@@ -370,7 +493,9 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
       if (iniciada || !hoja.puede_editar) return;
       iniciada = true;
       if (hoja.filas.length === 0) {
-        const r = cuadreRef.current?.continuar ?? cuadreRef.current?.saldo_anterior.rangos[0];
+        const c = cuadreRef.current;
+        // primer número disponible: lo que sigue del mes, o el saldo anterior, o lo que entró este mes (compra o traslado)
+        const r = c?.continuar ?? c?.saldo_anterior.rangos[0] ?? c?.saldo_final.rangos[0];
         void tabla.addRow({
           uuid: nuevaId(), estado: "sugerida", tipo: "realizacion", serie: r?.serie ?? null, del: r?.del ?? null, al: null,
           fecha: hoja.fecha_defecto, origen_id: null, nota: null, orden: 1, version: null, error: null,
@@ -389,7 +514,18 @@ export default function HojaGrid({ hoja, cuadreRef, apiRef, onCambio, onEliminar
         const row = tabla.getRow(uuid);
         if (!row) return;
         void row.update(cambios);
+        // si la fila tiene nulas escritas que no caben en su tramo, el aviso rojo se mantiene aunque llegue
+        // la confirmación de un guardado anterior
+        const d = datos(row);
+        if (cambios.estado === "guardada" && d.tipo === "realizacion" && d.nulas?.trim() && d.del != null && d.al != null) {
+          try {
+            filasDesdeNulas(d.del, d.al, leerNumeros(d.nulas));
+          } catch (e) {
+            void row.update({ estado: "error", error: `Nulas: ${(e as Error).message}` });
+          }
+        }
         pintar(row);
+        refrescarCantidad(row);
       },
       quitar(uuid) {
         const row = tabla.getRow(uuid);

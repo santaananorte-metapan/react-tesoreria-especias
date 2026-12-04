@@ -17,6 +17,19 @@ export function useCatalogos() {
   return catalogos;
 }
 
+export type AvisoTexto = { ok: boolean; texto: string } | null;
+
+// aviso de resultado: el de éxito se borra solo a los 3 segundos (el siguiente guardado vuelve a mostrarse); los errores quedan
+export function useAviso() {
+  const [aviso, setAviso] = useState<AvisoTexto>(null);
+  useEffect(() => {
+    if (!aviso?.ok) return;
+    const t = setTimeout(() => setAviso(null), 3000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+  return [aviso, setAviso] as const;
+}
+
 export function mesActual(): string {
   const hoy = new Date();
   return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;

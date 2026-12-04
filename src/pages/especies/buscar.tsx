@@ -4,6 +4,8 @@ import { api } from "@/lib/api";
 import type { Catalogos } from "@/lib/tipos";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
+import { Ayuda } from "./comun/ayuda";
+import { AYUDA_BUSCAR } from "./comun/textos-ayuda";
 
 interface Resultado {
   serie: string | null;
@@ -46,7 +48,10 @@ export default function BuscarPage() {
   return (
     <div className="space-y-5">
       <PageMeta title="Buscar correlativo · Control de Especies" description="Historia de un número de especie" />
-      <h1 className="text-lg font-semibold text-gray-800 dark:text-white/90">¿Dónde está el número…?</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-lg font-semibold text-gray-800 dark:text-white/90">¿Dónde está el número…?</h1>
+        <Ayuda ayuda={AYUDA_BUSCAR} />
+      </div>
       <form onSubmit={buscar} className="flex flex-wrap items-end gap-3">
         <label className="text-xs text-gray-500">
           Especie

@@ -1,3 +1,4 @@
+import { useAviso } from "../comun/utiles";
 import { PageMeta } from "@/components/shared/page-meta";
 import { useAuth } from "@/contexts/auth-context";
 import { api, mensajeError } from "@/lib/api";
@@ -22,7 +23,7 @@ export default function RolPermisosPage() {
   const [buscar, setBuscar] = useState("");
   const [conAyuda, setConAyuda] = useState<Set<string>>(new Set());
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [aviso, setAviso] = useAviso();
 
   useEffect(() => {
     api<Matriz>(`/admin/roles/${id}/matriz`).then((m) => {

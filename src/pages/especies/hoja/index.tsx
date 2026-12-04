@@ -8,6 +8,8 @@ import { cn } from "@/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import HojaGrid, { type GridApi } from "./hoja-grid";
+import { Ayuda } from "../comun/ayuda";
+import { AYUDA_CUADRE_MES, AYUDA_CUADRE_RAPIDO, AYUDA_HOJA } from "../comun/textos-ayuda";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const selectCls =
@@ -66,6 +68,7 @@ export default function HojaCuadrePage() {
         <h1 className="ms-auto text-lg font-semibold text-gray-800 dark:text-white/90">
           Hoja de cuadre · {MESES[mes - 1]} {anio}
         </h1>
+        <Ayuda ayuda={AYUDA_HOJA} />
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800">
@@ -185,8 +188,8 @@ function HojaMes({ ruta }: { ruta: string }) {
           <HojaGrid hoja={hoja} cuadreRef={cuadreRef} apiRef={gridRef} onCambio={alCambiar} onEliminar={alEliminar} />
         </div>
         <p className="text-xs text-gray-400">
-          Escriba el número <b>Al</b> de cada tramo y presione Enter: la fila siguiente se propone sola (como =anterior+1).
-          Enter confirma una propuesta · Ctrl+C / Ctrl+V copia y pega bloques · Ctrl+Z deshace · Ctrl+Supr elimina la fila.
+          Escriba el número <b>Al</b> de cada tramo y presione Enter: la fila siguiente se propone sola (como =anterior+1). Si hubo anuladas en el tramo, presione Tab y escríbalas en <b>Nulas</b>: el tramo se separa solo.
+          Enter confirma una propuesta · Ctrl+C / Ctrl+V copia y pega bloques · Ctrl+Z deshace · Clic derecho o Ctrl+Supr elimina la fila.
         </p>
       </div>
       <aside className="w-80 shrink-0 space-y-4 overflow-y-auto">
@@ -238,7 +241,7 @@ function PanelCuadre({ cuadre, unidades }: { cuadre: Cuadre | null; unidades: bo
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-white/[0.03]">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="font-semibold text-gray-800 dark:text-white/90">Cuadre del mes</h3>
+        <h3 className="flex items-center gap-2 font-semibold text-gray-800 dark:text-white/90">Cuadre del mes <Ayuda ayuda={AYUDA_CUADRE_MES} compacto /></h3>
         <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium",
           cuadre.cuadra ? "bg-success-50 text-success-700" : "bg-error-50 text-error-700")}>
           {cuadre.cuadra ? "Cuadra" : "No cuadra"}
@@ -312,9 +315,12 @@ function SoloNulas({ cuadre, fecha, gridRef }: { cuadre: Cuadre | null; fecha: s
   const campo = "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-900";
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-white/[0.03]">
-      <button className="flex w-full justify-between font-semibold text-gray-800 dark:text-white/90" onClick={abrir}>
-        Cuadre rápido por nulas <span className="text-gray-400">{abierto ? "−" : "+"}</span>
-      </button>
+      <div className="flex items-center gap-2">
+        <button className="flex flex-1 justify-between font-semibold text-gray-800 dark:text-white/90" onClick={abrir}>
+          Cuadre rápido por nulas <span className="text-gray-400">{abierto ? "−" : "+"}</span>
+        </button>
+        <Ayuda ayuda={AYUDA_CUADRE_RAPIDO} compacto />
+      </div>
       {abierto && (
         <div className="mt-3 space-y-2">
           <p className="text-xs text-gray-500">Todo lo que está entre el primero y el último usado se registra como realizado, menos las nulas.</p>

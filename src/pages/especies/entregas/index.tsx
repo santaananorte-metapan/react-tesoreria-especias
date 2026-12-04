@@ -11,6 +11,8 @@ import {
   useCatalogos, type ExistenciaEspecie,
 } from "../comun/utiles";
 import { BarraGuardado } from "../comun/barra-guardado";
+import { Ayuda } from "../comun/ayuda";
+import { AYUDA_ENTREGAS } from "../comun/textos-ayuda";
 
 interface FilaEntrega extends FilaBase {
   tipo: "entrega" | "devolucion";
@@ -30,6 +32,7 @@ interface FilaEntrega extends FilaBase {
 interface Respuesta {
   fecha_defecto: string;
   puede_editar: boolean;
+  cerrado?: boolean;
   filas: FilaEntrega[];
 }
 
@@ -68,6 +71,7 @@ export default function EntregasPage() {
           <input type="month" className={`${selectCls} block`} value={mes} onChange={(e) => e.target.value && cambiar("m", e.target.value)} />
         </label>
         <h1 className="ms-auto text-lg font-semibold text-gray-800 dark:text-white/90">Entregas a cajas y receptores · {MESES[m - 1]} {anio}</h1>
+        <Ayuda ayuda={AYUDA_ENTREGAS} />
       </div>
       {distritoId ? <Entregas key={`${distritoId}-${mes}`} catalogos={catalogos} distritoId={distritoId} anio={anio} mes={m} /> : null}
     </div>
@@ -156,7 +160,7 @@ function Entregas({ catalogos, distritoId, anio, mes }: { catalogos: Catalogos; 
   return (
     <div className="flex min-h-0 flex-1 gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <BarraGuardado estado={estado} aviso={aviso} soloLectura={!datos.puede_editar} />
+        <BarraGuardado estado={estado} aviso={aviso} soloLectura={datos.cerrado ? "Mes cerrado: solo lectura" : !datos.puede_editar} />
         {!receptores.length && (
           <p className="text-sm text-warning-600">
             Este distrito no tiene cajas ni receptores. <Link className="underline" to="/receptores">Agréguelos aquí</Link>.

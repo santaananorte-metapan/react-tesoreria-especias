@@ -1,3 +1,4 @@
+import { useAviso } from "../comun/utiles";
 import { PageMeta } from "@/components/shared/page-meta";
 import { api, mensajeError } from "@/lib/api";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,7 +12,7 @@ interface Permiso { id: number; nombre: string; descripcion: string | null; del_
 export default function PermisosPage() {
   const [permisos, setPermisos] = useState<Permiso[] | null>(null);
   const [buscar, setBuscar] = useState("");
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [aviso, setAviso] = useAviso();
   const [nuevo, setNuevo] = useState(false);
   const [form, setForm] = useState({ nombre: "", descripcion: "" });
   const [borrando, setBorrando] = useState<Permiso | null>(null);

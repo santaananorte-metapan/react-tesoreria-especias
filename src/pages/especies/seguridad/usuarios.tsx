@@ -1,3 +1,4 @@
+import { useAviso } from "../comun/utiles";
 import { PageMeta } from "@/components/shared/page-meta";
 import { api, mensajeError } from "@/lib/api";
 import { cn } from "@/utils";
@@ -18,7 +19,7 @@ export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null);
   const [roles, setRoles] = useState<Rol[]>([]);
   const [buscar, setBuscar] = useState("");
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [aviso, setAviso] = useAviso();
   const [editando, setEditando] = useState<Usuario | "nuevo" | null>(null);
   const [form, setForm] = useState(vacio);
   const [error, setError] = useState<string | null>(null);

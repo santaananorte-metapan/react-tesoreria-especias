@@ -7,6 +7,9 @@ import { cn } from "@/utils";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { MESES, selectCls, tarjetaCls, useCatalogos } from "../comun/utiles";
+import { Ayuda } from "../comun/ayuda";
+import { AYUDA_CIERRE } from "../comun/textos-ayuda";
+import { Modal } from "../seguridad/comun";
 
 interface Mes {
   mes: number;
@@ -16,6 +19,13 @@ interface Mes {
   cerrado_por: string | null;
   pendientes: { borradores: number; errores: number; anteriores_abiertos: string[] };
   emitidos: { id: number; tipo: string; huella: string; created_at: string }[];
+}
+
+interface ResultadoTodos {
+  distrito_id: number;
+  nombre: string;
+  resultado: "cerrado" | "ya_cerrado" | "error";
+  mensaje: string;
 }
 
 // Cierre mensual por distrito: congela el mes y guarda los controles entregados a Contabilidad.
@@ -31,6 +41,15 @@ export default function PeriodosPage() {
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const [trabajando, setTrabajando] = useState<number | null>(null);
   const [motivos, setMotivos] = useState<Record<number, string>>({});
+  // cierre del mismo mes en todos los distritos
+  const [mesTodos, setMesTodos] = useState(() => {
+    const hoy = new Date();
+    return hoy.getMonth() === 0 ? 12 : hoy.getMonth(); // mes anterior al actual
+  });
+  const [confirmarTodos, setConfirmarTodos] = useState(false);
+  const [cerrandoTodos, setCerrandoTodos] = useState(false);
+  const [resultados, setResultados] = useState<ResultadoTodos[] | null>(null);
+  const [errorTodos, setErrorTodos] = useState<string | null>(null);
 
   const cargar = useCallback(() => {
     if (distritoId) void api<Mes[]>(`/periodos/${distritoId}?anio=${anio}`).then(setMeses);
@@ -60,6 +79,25 @@ export default function PeriodosPage() {
     } finally {
       setTrabajando(null);
     }
+  };
+
+  const cerrarTodos = async () => {
+    setCerrandoTodos(true);
+    setErrorTodos(null);
+    try {
+      setResultados(await api<ResultadoTodos[]>(`/periodos-todos/${anio}/${mesTodos}/cerrar`, { method: "POST" }));
+      cargar();
+    } catch (e) {
+      setErrorTodos(e instanceof ApiError ? e.message : "Sin conexión con el servidor.");
+    } finally {
+      setCerrandoTodos(false);
+    }
+  };
+  const cerrarModalTodos = () => {
+    if (cerrandoTodos) return;
+    setConfirmarTodos(false);
+    setResultados(null);
+    setErrorTodos(null);
   };
 
   const reabrir = async (m: Mes) => {
@@ -97,7 +135,18 @@ export default function PeriodosPage() {
           <input type="number" className={`${selectCls} block w-28`} value={anio} onChange={(e) => cambiar("a", e.target.value)} />
         </label>
         <h1 className="ms-auto text-lg font-semibold text-gray-800 dark:text-white/90">Cierre de mes</h1>
+        <Ayuda ayuda={AYUDA_CIERRE} />
       </div>
+      {esAdmin && (
+        <div className={cn(tarjetaCls, "flex flex-wrap items-center gap-3 py-3")}>
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Cerrar en todos los distritos:</span>
+          <select className={cn(selectCls, "min-w-48 pe-10 capitalize")} value={mesTodos} onChange={(e) => setMesTodos(Number(e.target.value))}>
+            {MESES.map((n, i) => <option key={i} value={i + 1} className="capitalize">{n} {anio}</option>)}
+          </select>
+          <Button size="xs" disabled={trabajando !== null} onClick={() => setConfirmarTodos(true)}>Cerrar en todos</Button>
+          <span className="text-xs text-gray-400">Cierra el mes en cada distrito; el que tenga filas pendientes queda abierto y se avisa.</span>
+        </div>
+      )}
       {mensaje && <p className={cn("text-sm", mensaje.ok ? "text-success-600" : "text-error-600")}>{mensaje.texto}</p>}
       {!esAdmin && <p className="text-sm text-gray-500">Su rol no tiene permiso para cerrar o reabrir meses.</p>}
 
@@ -164,6 +213,41 @@ export default function PeriodosPage() {
           </tbody>
         </table>
       </div>
+      <Modal abierto={confirmarTodos} alCerrar={cerrarModalTodos}
+        titulo={`Cerrar ${MESES[mesTodos - 1]} ${anio} en todos los distritos`}
+        descripcion={resultados ? undefined : "Cada distrito queda congelado y se emiten sus controles de Realizadas y Saldos. Si un distrito tiene meses anteriores abiertos con movimientos, se cierran antes, en orden."}>
+        {resultados ? (
+          <div className="space-y-3">
+            <ul className="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+              {resultados.map((r) => (
+                <li key={r.distrito_id} className="flex items-start gap-3 py-2">
+                  <span className={cn("mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
+                    r.resultado === "cerrado" ? "bg-success-50 text-success-700"
+                      : r.resultado === "ya_cerrado" ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                        : "bg-error-50 text-error-700")}>
+                    {r.resultado === "cerrado" ? "Cerrado" : r.resultado === "ya_cerrado" ? "Ya cerrado" : "No se cerró"}
+                  </span>
+                  <div>
+                    <div className="font-medium text-gray-800 dark:text-white/90">{r.nombre}</div>
+                    <div className={cn("text-xs", r.resultado === "error" ? "text-error-600" : "text-gray-500")}>{r.mensaje}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end"><Button size="sm" onClick={cerrarModalTodos}>Listo</Button></div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {errorTodos && <p className="text-sm text-error-600">{errorTodos}</p>}
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="outline" disabled={cerrandoTodos} onClick={cerrarModalTodos}>Cancelar</Button>
+              <Button size="sm" disabled={cerrandoTodos} onClick={() => void cerrarTodos()}>
+                {cerrandoTodos ? "Cerrando…" : "Sí, cerrar en todos"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <p className="text-xs text-gray-400">
         Un mes cerrado no admite cambios. Se cierra en orden y se reabre del último hacia atrás; cada cierre y reapertura queda en la bitácora.
       </p>

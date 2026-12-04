@@ -85,3 +85,30 @@
 
 /* casillas ✓/✕: un clic las cambia */
 .hoja-grid .celda-casilla { cursor: pointer; }
+
+/* menú de clic derecho (Tabulator lo agrega al final de la página) */
+.tabulator-menu {
+  border: 1px solid var(--color-gray-200);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  padding: 4px;
+  background: white;
+  font-size: 13px;
+  z-index: 100000;
+}
+.tabulator-menu .tabulator-menu-item {
+  padding: 7px 12px;
+  border-radius: 6px;
+  color: var(--color-error-600);
+  font-weight: 500;
+}
+.tabulator-menu .tabulator-menu-item:not(.tabulator-menu-item-disabled):hover {
+  background: var(--color-error-50);
+}
+.dark .tabulator-menu {
+  background: var(--color-gray-900);
+  border-color: var(--color-gray-800);
+}
+.dark .tabulator-menu .tabulator-menu-item:not(.tabulator-menu-item-disabled):hover {
+  background: rgb(240 68 56 / 0.12);
+}

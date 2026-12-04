@@ -1,3 +1,4 @@
+import { useAviso } from "../comun/utiles";
 import { PageMeta } from "@/components/shared/page-meta";
 import { api, mensajeError } from "@/lib/api";
 import { useEffect, useState, type FormEvent } from "react";
@@ -12,7 +13,7 @@ export default function RolesPage() {
   const navigate = useNavigate();
   const [roles, setRoles] = useState<Rol[] | null>(null);
   const [buscar, setBuscar] = useState("");
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [aviso, setAviso] = useAviso();
   const [nuevo, setNuevo] = useState(false);
   const [nombre, setNombre] = useState("");
   const [borrando, setBorrando] = useState<Rol | null>(null);

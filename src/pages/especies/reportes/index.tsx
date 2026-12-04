@@ -7,6 +7,9 @@ import { cn } from "@/utils";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { mesActual, selectCls, tarjetaCls, useCatalogos } from "../comun/utiles";
+import { Ayuda } from "../comun/ayuda";
+import { AYUDA_FIRMAS, AYUDA_REPORTES } from "../comun/textos-ayuda";
+import Firmas from "./firmas";
 
 interface Celda { v: string | number | null; span: number; tipo?: string }
 interface Doc {
@@ -14,6 +17,7 @@ interface Doc {
   columnas: { titulo: string; tipo: string; ancho: number | null }[];
   filas: { estilo: string; celdas: Celda[] }[];
   pie: string | null; firmas: { nombre: string; cargo: string }[];
+  formato_firmas?: { salto_pagina: boolean; espacio_mm: number };
 }
 
 const TIPOS = [
@@ -41,7 +45,33 @@ function texto(v: Celda["v"], tipo: string): string {
   }
 }
 
+// Reportes oficiales y, en su propia pestaña, quién firma cada uno
 export default function ReportesPage() {
+  const [params, setParams] = useSearchParams();
+  const pestana = params.get("p") === "firmas" ? "firmas" : "reportes";
+  const elegir = (p: string) => {
+    const q = new URLSearchParams(params);
+    if (p === "reportes") q.delete("p"); else q.set("p", p);
+    setParams(q, { replace: true });
+  };
+  return (
+    <div className="space-y-4">
+      <PageMeta title="Reportes oficiales · Control de Especies" description="Formularios oficiales de Tesorería en PDF y Excel" />
+      <div className="flex items-center gap-1 border-b border-gray-200 dark:border-gray-800">
+        {[{ id: "reportes", nombre: "Reportes" }, { id: "firmas", nombre: "Firmas" }].map((p) => (
+          <button key={p.id} onClick={() => elegir(p.id)}
+            className={cn("border-b-2 px-3 py-2 text-sm font-medium", pestana === p.id ? "border-brand-500 text-brand-600" : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300")}>
+            {p.nombre}
+          </button>
+        ))}
+        {pestana === "firmas" && <span className="ms-auto pb-1"><Ayuda ayuda={AYUDA_FIRMAS} /></span>}
+      </div>
+      {pestana === "reportes" ? <Documentos /> : <Firmas />}
+    </div>
+  );
+}
+
+function Documentos() {
   const catalogos = useCatalogos();
   const { usuario } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -99,18 +129,17 @@ export default function ReportesPage() {
 
   return (
     <div className="space-y-4">
-      <PageMeta title="Reportes oficiales · Control de Especies" description="Formularios oficiales de Tesorería en PDF y Excel" />
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs font-medium text-gray-500">
           Reporte
-          <select className={`${selectCls} block`} value={tipo.id} onChange={(e) => cambiar("t", e.target.value)}>
+          <select className={`${selectCls} block min-w-80 pe-10`} value={tipo.id} onChange={(e) => cambiar("t", e.target.value)}>
             {tiposVisibles.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
           </select>
         </label>
         {tipo.distrito && (
           <label className="text-xs font-medium text-gray-500">
             Distrito
-            <select className={`${selectCls} block`} value={distritoId} onChange={(e) => cambiar("d", e.target.value)}>
+            <select className={`${selectCls} block min-w-40 pe-10`} value={distritoId} onChange={(e) => cambiar("d", e.target.value)}>
               {catalogos.distritos.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
             </select>
           </label>
@@ -118,7 +147,7 @@ export default function ReportesPage() {
         {tipo.especie && (
           <label className="text-xs font-medium text-gray-500">
             Especie
-            <select className={`${selectCls} block`} value={especieId} onChange={(e) => cambiar("e", e.target.value)}>
+            <select className={`${selectCls} block min-w-56 pe-10`} value={especieId} onChange={(e) => cambiar("e", e.target.value)}>
               {especies.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
             </select>
           </label>
@@ -127,7 +156,8 @@ export default function ReportesPage() {
           Mes
           <input type="month" className={`${selectCls} block`} value={mes} onChange={(e) => e.target.value && cambiar("m", e.target.value)} />
         </label>
-        <div className="ms-auto flex gap-2">
+        <div className="ms-auto flex items-center gap-2">
+          <Ayuda ayuda={AYUDA_REPORTES} />
           <Button variant="outline" onClick={() => void verPdf()} disabled={!doc}>Ver PDF</Button>
           <Button variant="outline" onClick={() => void descargar(`${ruta}&formato=xlsx`).catch(() => setError("No se pudo generar el Excel."))} disabled={!doc}>
             Descargar Excel
@@ -200,8 +230,11 @@ function VistaDocumento({ doc }: { doc: Doc }) {
           })}
         </tbody>
       </table>
+      {doc.formato_firmas?.salto_pagina && (
+        <div className="mt-6 border-t-2 border-dashed border-gray-300 pt-1 text-center text-[10px] uppercase tracking-wide text-gray-400 dark:border-gray-600">Salto de página</div>
+      )}
       {doc.pie && <p className="mt-4 text-xs font-semibold">{doc.pie}</p>}
-      <div className="mt-10 flex justify-around text-center text-xs font-semibold">
+      <div className="flex justify-around text-center text-xs font-semibold" style={{ marginTop: `${doc.formato_firmas?.espacio_mm ?? 15}mm` }}>
         {doc.firmas.map((f, i) => (
           <div key={i} className="w-64 border-t border-gray-500 pt-1">{f.nombre}<br />{f.cargo}</div>
         ))}

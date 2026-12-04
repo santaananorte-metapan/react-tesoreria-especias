@@ -108,7 +108,12 @@ export class ColaGuardado<F = Fila> {
           body: p.datos,
         });
         this.quitar(p);
-        this.eventos.guardada(p.uuid, r.fila, r.cuadre ?? null);
+        // el servidor ya guardó: un fallo al refrescar la pantalla no debe tomarse como rechazo
+        try {
+          this.eventos.guardada(p.uuid, r.fila, r.cuadre ?? null);
+        } catch (err) {
+          console.error(err);
+        }
       } else {
         const v = p.datos?.version;
         const r = await api<{ cuadre?: Cuadre | null } | undefined>(
@@ -116,7 +121,11 @@ export class ColaGuardado<F = Fila> {
           { method: "DELETE" },
         );
         this.quitar(p);
-        this.eventos.eliminada(p.uuid, r?.cuadre ?? null);
+        try {
+          this.eventos.eliminada(p.uuid, r?.cuadre ?? null);
+        } catch (err) {
+          console.error(err);
+        }
       }
       this.sinConexion = false;
       this.espera = 0;

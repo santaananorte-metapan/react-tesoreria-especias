@@ -5,6 +5,8 @@ import { cn } from "@/utils";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { MESES, selectCls, tarjetaCls, useCatalogos } from "../comun/utiles";
+import { Ayuda } from "../comun/ayuda";
+import { AYUDA_PARALELO } from "../comun/textos-ayuda";
 
 interface Diferencia { serie: string | null; solo_excel: string; cantidad_solo_excel: number; solo_sistema: string; cantidad_solo_sistema: number }
 interface Seccion { tipo: string; nombre: string; excel: number; sistema: number; coincide: boolean; diferencias: Diferencia[] }
@@ -69,7 +71,10 @@ export default function ParaleloPage() {
     <div className="space-y-4">
       <PageMeta title="Marcha en paralelo · Control de Especies" description="Comparar el sistema con los libros de especies en Excel" />
       <div>
-        <h1 className="text-lg font-semibold text-gray-800 dark:text-white/90">Marcha en paralelo</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-lg font-semibold text-gray-800 dark:text-white/90">Marcha en paralelo</h1>
+          <Ayuda ayuda={AYUDA_PARALELO} />
+        </div>
         <p className="mt-1 max-w-3xl text-sm text-gray-500">
           Lleve el mes en el sistema y en su libro Excel de siempre. Al terminar, suba aquí el libro de cada especie: el sistema lee
           la hoja del mes y compara número por número cada sección del libro. El archivo solo se lee; no se guarda ni se modifica.

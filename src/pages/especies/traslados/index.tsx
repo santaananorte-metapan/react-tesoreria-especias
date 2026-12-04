@@ -12,6 +12,8 @@ import {
   columnaFecha, columnaLista, columnasRango, MESES, mesActual, PanelExistencias, primerDisponible, selectCls, useCatalogos,
   type ExistenciaEspecie,
 } from "../comun/utiles";
+import { Ayuda } from "../comun/ayuda";
+import { AYUDA_TRASLADOS } from "../comun/textos-ayuda";
 
 interface FilaTraslado extends FilaBase {
   fecha: string | null;
@@ -50,6 +52,7 @@ export default function TrasladosPage() {
             onChange={(e) => e.target.value && setParams({ m: e.target.value }, { replace: true })} />
         </label>
         <h1 className="ms-auto text-lg font-semibold text-gray-800 dark:text-white/90">Traslados entre bodegas · {MESES[m - 1]} {anio}</h1>
+        <Ayuda ayuda={AYUDA_TRASLADOS} />
       </div>
       <Traslados key={mes} catalogos={catalogos} bodegas={bodegas} anio={anio} mes={m} />
     </div>

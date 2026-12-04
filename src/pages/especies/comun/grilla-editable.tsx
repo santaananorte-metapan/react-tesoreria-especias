@@ -28,7 +28,8 @@ interface Props<F extends FilaBase> {
   filas: F[];
   puedeEditar: boolean;
   filaNueva: () => Partial<F>;
-  onCambio: (fila: F, campo: string | null) => void;
+  // `anterior`: valor que tenía la celda antes de editarla (solo al editar una celda)
+  onCambio: (fila: F, campo: string | null, anterior?: unknown) => void;
   onEliminar?: (fila: F) => void;
   // completa valores al editar (p. ej. sugerir el número Del al elegir la especie)
   completar?: (fila: F, campo: string) => Partial<F> | null;
@@ -125,6 +126,17 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       history: true,
       // Tab y Shift+Tab los maneja la grilla (confirma y avanza, como Excel)
       keybindings: { navNext: false, navPrev: false },
+      // clic derecho sobre una fila: eliminarla (o todas las filas seleccionadas)
+      rowContextMenu: (_e: MouseEvent, row: RowComponent) => {
+        if (!puedeEditar || !actual.current.onEliminar) return false;
+        const enRango: RowComponent[] = tabla.getRanges()[0]?.getRows() ?? [];
+        const filas: RowComponent[] = (enRango.includes(row) ? enRango : [row]).filter((r) => !vacia(datos(r)));
+        if (!filas.length) return false;
+        return [{
+          label: filas.length > 1 ? `🗑 Eliminar ${filas.length} filas` : "🗑 Eliminar fila",
+          action: () => eliminarFilas(filas),
+        }];
+      },
       rowFormatter: (row) => {
         const d = row.getData() as F;
         row.getElement().classList.toggle("fila-error", d.estado === "error" || d.estado === "conflicto");
@@ -139,6 +151,17 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       row.getElement().classList.toggle("fila-error", d.estado === "error" || d.estado === "conflicto");
       row.getElement().classList.toggle("fila-sugerida", d.estado === "nueva");
     };
+    // columnas calculadas (sin editor, con formato propio: Cantidad, Valor total…): se vuelven a dibujar cuando cambia
+    // otra celda de la fila, porque Tabulator solo redibuja la celda cuyo valor cambió
+    const refrescarCalculadas = (row: RowComponent) => {
+      for (const c of row.getCells()) {
+        const def = c.getColumn().getDefinition();
+        if (!def.editor && typeof def.formatter === "function" && !def.rowHandle) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (c as any)._cell?.layoutElement?.();
+        }
+      }
+    };
     const editando = (r?: RowComponent) => !!(r ? r.getElement() : el).querySelector(".tabulator-editing");
 
     // siempre una fila vacía al final
@@ -149,7 +172,7 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       if (!ultima || !vacia(datos(ultima))) void tabla.addRow(nueva());
     };
 
-    const cambiar = (row: RowComponent, campo: string | null) => {
+    const cambiar = (row: RowComponent, campo: string | null, anterior?: unknown) => {
       const d = datos(row);
       if (campo && actual.current.completar) {
         const extra = actual.current.completar(d, campo);
@@ -158,7 +181,8 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       const orden = d.orden ?? (row.getPosition() as number);
       void row.update({ estado: "pendiente", error: null, orden } as Partial<F>);
       pintar(row);
-      actual.current.onCambio({ ...datos(row) }, campo);
+      refrescarCalculadas(row);
+      actual.current.onCambio({ ...datos(row) }, campo, anterior);
       asegurarFinal();
     };
 
@@ -172,7 +196,7 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       if (vacia(datos(row))) return;
       actual.current.onMover?.((tabla.getData() as F[]).filter((f) => !vacia(f)), { ...datos(row) });
     });
-    tabla.on("cellEdited", (cell: CellComponent) => cambiar(cell.getRow(), cell.getField()));
+    tabla.on("cellEdited", (cell: CellComponent) => cambiar(cell.getRow(), cell.getField(), cell.getOldValue()));
     tabla.on("historyUndo", (accion: string, comp: CellComponent | RowComponent) => {
       if (accion === "cellEdit") cambiar((comp as CellComponent).getRow(), (comp as CellComponent).getField());
     });
@@ -228,6 +252,16 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
       return true;
     };
 
+    const eliminarFilas = (filas: RowComponent[]) => {
+      for (const r of filas) {
+        const d = { ...datos(r) };
+        if (vacia(d)) continue;
+        void r.delete();
+        actual.current.onEliminar?.(d);
+      }
+      asegurarFinal();
+    };
+
     const alTeclear = (e: KeyboardEvent) => {
       if (tabEnEdicion(e)) return;
       if (editando() || !puedeEditar) return;
@@ -237,13 +271,7 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
         e.preventDefault();
         e.stopPropagation();
         const rango = tabla.getRanges()[0];
-        for (const r of rango ? rango.getRows() : [cell.getRow()]) {
-          const d = { ...datos(r) };
-          if (vacia(d)) continue;
-          void r.delete();
-          actual.current.onEliminar?.(d);
-        }
-        asegurarFinal();
+        eliminarFilas(rango ? rango.getRows() : [cell.getRow()]);
         return;
       }
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -281,6 +309,24 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
     };
     el.addEventListener("paste", alPegar, true);
 
+    // al redibujarse por completo (cambio de tamaño, datos reemplazados) Tabulator vuelve arriba: se regresa a donde
+    // estaba el usuario y se le devuelve el foco, para que guardar una fila de una lista larga no lo mande al inicio
+    const holder = () => el.querySelector<HTMLElement>(".tabulator-tableholder");
+    let ultimoTop = 0;
+    tabla.on("scrollVertical", (top: number) => {
+      ultimoTop = top;
+    });
+    tabla.on("renderComplete", () => {
+      const h = holder();
+      if (!h || ultimoTop === 0 || h.scrollTop === ultimoTop) return;
+      const volver = ultimoTop;
+      h.scrollTop = volver;
+      window.requestAnimationFrame(() => {
+        if (h.scrollTop !== volver) h.scrollTop = volver;
+        if (document.activeElement === document.body) h.focus({ preventScroll: true });
+      });
+    });
+
     let iniciada = false;
     tabla.on("dataProcessed", () => {
       if (iniciada) return;
@@ -300,6 +346,7 @@ export default function GrillaEditable<F extends FilaBase>(props: Props<F>) {
         if (!row) return;
         void row.update(cambios);
         pintar(row);
+        refrescarCalculadas(row);
       },
       quitar(uuid) {
         const row = tabla.getRow(uuid);

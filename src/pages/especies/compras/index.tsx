@@ -6,6 +6,8 @@ import { dinero, num } from "@/lib/correlativos";
 import { cn } from "@/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CellComponent, ColumnDefinition } from "tabulator-tables";
+import { Ayuda, type TextoAyuda } from "../comun/ayuda";
+import { Modal } from "../seguridad/comun";
 import GrillaEditable, { type FilaBase, type GrillaApi } from "../comun/grilla-editable";
 import { columnaLista, columnasRango, selectCls, tarjetaCls, useCatalogos } from "../comun/utiles";
 
@@ -22,6 +24,27 @@ interface Compra {
   especies: string[]; anulada: boolean; motivo_anulacion: string | null; observaciones: string | null;
   filas?: { especie: string; valor: number; serie: string | null; del: number; al: number; cantidad: number }[];
 }
+
+const AYUDA: TextoAyuda = {
+  titulo: "Compras al Ministerio de Hacienda",
+  intro: "Aquí entran las especies al sistema: cada compra (o el saldo inicial) ingresa los correlativos a una bodega. Desde esa bodega se entregan después a las cajas.",
+  puntos: [
+    ["N° de factura", "Número de la factura del M.H. No se puede repetir. Para cargar lo que ya hay en bodega al empezar a usar el sistema, use por ejemplo «SALDO-INICIAL»."],
+    ["Fecha", "Día en que ingresaron las especies. No puede ser posterior a hoy ni caer en un mes ya cerrado del distrito."],
+    ["Ingresa a", "Bodega que recibe las especies: la del distrito (p. ej. Bodega Metapán) o la bodega general, si se usa."],
+    ["Observaciones", "Nota libre que queda guardada con la compra (opcional)."],
+    ["Especie", "Doble clic o escriba para elegirla de la lista. Solo salen las especies activas."],
+    ["Valor", "Precio impreso de la especie. Si tiene un solo valor se pone solo; si tiene varios, elíjalo de la lista."],
+    ["Serie", "Letra o serie impresa en el documento (p. ej. C). Déjela vacía si no tiene."],
+    ["Del / Al", "Primer y último número del rango que entra. Al debe ser mayor o igual que Del. Un mismo número no puede entrar dos veces en la misma especie y serie, ni en esta compra ni en otra."],
+    ["Cantidad", "Se calcula sola: cuántos documentos hay en el rango (Al − Del + 1)."],
+    ["Valor total", "Se calcula solo: Cantidad × Valor. Abajo de la tabla sale el total de documentos y de dinero de toda la compra."],
+    ["Pegar desde Excel", "Puede copiar Serie, Del y Al de la factura en Excel y pegarlos con Ctrl+V; la Especie se elige de la lista."],
+    ["Registrar compra", "Guarda la compra completa. Se activa cuando hay factura, bodega y al menos una fila con números."],
+    ["Compras registradas", "Lista de compras del año. Haga clic en la factura para ver su detalle."],
+    ["Anular compra", "Dentro del detalle. Solo se puede mientras ninguna especie de esa compra se haya entregado o movido; pide el motivo y queda en la bitácora."],
+  ],
+};
 
 interface Bodega { id: number; nombre: string; tipo: string; distrito_id: number | null }
 
@@ -43,6 +66,10 @@ export default function ComprasPage() {
   const [totales, setTotales] = useState({ cantidad: 0, valor: 0 });
   const grilla = useRef<GrillaApi<FilaCompra> | null>(null);
   const [claveGrilla, setClaveGrilla] = useState(0);
+  // ventana para anular: la compra elegida, el motivo escrito y el error del servidor
+  const [anulando, setAnulando] = useState<Compra | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [errorAnular, setErrorAnular] = useState<string | null>(null);
 
   const cargar = useCallback(() => void api<Compra[]>(`/compras?anio=${anio}`).then(setCompras), [anio]);
   useEffect(cargar, [cargar]);
@@ -116,15 +143,25 @@ export default function ComprasPage() {
     }
   };
 
-  const anular = async (c: Compra) => {
-    const motivo = window.prompt(`Anular la compra ${c.numero_factura}. Indique el motivo:`);
-    if (!motivo) return;
+  const pedirAnular = (c: Compra) => {
+    setMotivo("");
+    setErrorAnular(null);
+    setAnulando(c);
+  };
+  const anular = async () => {
+    if (!anulando || motivo.trim().length < 5) return;
+    setEnviando(true);
+    setErrorAnular(null);
     try {
-      await api(`/compras/${c.id}?motivo=${encodeURIComponent(motivo)}`, { method: "DELETE" });
+      await api(`/compras/${anulando.id}?motivo=${encodeURIComponent(motivo.trim())}`, { method: "DELETE" });
+      setMensaje({ ok: true, texto: `Compra ${anulando.numero_factura} anulada.` });
+      setAnulando(null);
       setAbierta(null);
       cargar();
     } catch (e) {
-      setMensaje({ ok: false, texto: e instanceof ApiError ? e.message : "No se pudo anular." });
+      setErrorAnular(e instanceof ApiError ? Object.values(e.errores)[0]?.[0] ?? e.message : "No se pudo anular.");
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -133,7 +170,10 @@ export default function ComprasPage() {
   return (
     <div className="space-y-5">
       <PageMeta title="Compras al M.H. · Control de Especies" description="Registro de compras de especies al Ministerio de Hacienda" />
-      <h1 className="text-lg font-semibold text-gray-800 dark:text-white/90">Compras al Ministerio de Hacienda</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-lg font-semibold text-gray-800 dark:text-white/90">Compras al Ministerio de Hacienda</h1>
+        <Ayuda ayuda={AYUDA} />
+      </div>
 
       {esAdmin && (
         <div className={cn(tarjetaCls, "space-y-3")}>
@@ -215,7 +255,7 @@ export default function ComprasPage() {
               Factura {abierta.numero_factura} · {abierta.fecha.split("-").reverse().join("/")} · {abierta.destino}
             </h2>
             <div className="flex gap-2">
-              {esAdmin && !abierta.anulada && <Button size="sm" variant="outline" onClick={() => void anular(abierta)}>Anular compra</Button>}
+              {esAdmin && !abierta.anulada && <Button size="sm" variant="outline" onClick={() => pedirAnular(abierta)}>Anular compra</Button>}
               <Button size="sm" variant="ghost" onClick={() => setAbierta(null)}>Cerrar</Button>
             </div>
           </div>
@@ -233,6 +273,31 @@ export default function ComprasPage() {
           </table>
         </div>
       )}
+
+      <Modal abierto={!!anulando} alCerrar={() => setAnulando(null)} titulo={`Anular la compra ${anulando?.numero_factura ?? ""}`}
+        descripcion="Sus especies salen de la bodega como si nunca hubieran entrado. Solo se puede mientras ninguna se haya entregado o movido. Queda en la bitácora con el motivo.">
+        {anulando && (
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void anular(); }}>
+            <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300">
+              {anulando.fecha.split("-").reverse().join("/")} · {anulando.destino} · {num(anulando.cantidad)} documentos · {dinero(anulando.valor)}
+            </div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Motivo de la anulación
+              <textarea autoFocus rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)}
+                placeholder="Por ejemplo: se registró con la fecha equivocada"
+                className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+            </label>
+            {errorAnular && <p className="text-sm text-error-600">{errorAnular}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setAnulando(null)}>Cancelar</Button>
+              <Button type="submit" disabled={enviando || motivo.trim().length < 5} className="bg-error-600 hover:bg-error-700">
+                {enviando ? "Anulando…" : "Anular compra"}
+              </Button>
+            </div>
+            <p className="text-xs text-gray-400">Escriba al menos 5 letras.</p>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

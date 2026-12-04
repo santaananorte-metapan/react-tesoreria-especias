@@ -62,6 +62,8 @@ export interface Fila {
   version: number | null;
   // solo en la interfaz: el siguiente correlativo saltó a otro rango (cambio de lote o serie)
   salto?: boolean;
+  // solo en la interfaz: nulas escritas dentro de un tramo realizado (se separan en filas al confirmar)
+  nulas?: string | null;
 }
 
 export interface RangoSaldo {
