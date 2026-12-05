@@ -10,6 +10,7 @@ import EntregasPage from "@/pages/especies/entregas";
 import ReceptoresPage from "@/pages/especies/receptores";
 import TrasladosPage from "@/pages/especies/traslados";
 import HojaCuadrePage from "@/pages/especies/hoja";
+import ManualPage from "@/pages/especies/manual";
 import ParaleloPage from "@/pages/especies/paralelo";
 import PeriodosPage from "@/pages/especies/periodos";
 import ReportesPage from "@/pages/especies/reportes";
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="/paralelo" element={con(["sistema.usar"], <ParaleloPage />)} />
         <Route path="/catalogos" element={con(["sistema.usar"], <CatalogosPage />)} />
         <Route path="/buscar" element={con(["sistema.usar"], <BuscarPage />)} />
+        <Route path="/manual" element={<ManualPage />} />
 
         {/* usuarios y seguridad */}
         <Route path="/admin/roles" element={con(["seguridad.gestionar"], <RolesPage />)} />

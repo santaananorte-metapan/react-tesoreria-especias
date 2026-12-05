@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, BoxIcon, CartIcon, CheckCircleIcon, FilePdfIcon, GearIcon, LockIcon, SearchIcon, TableIcon, UserIcon, UsersIcon } from "@/icons";
+import { ArrowLeftRightIcon, BoxIcon, CartIcon, CheckCircleIcon, DocIcon, FilePdfIcon, GearIcon, LockIcon, SearchIcon, TableIcon, UserIcon, UsersIcon } from "@/icons";
 import type { NavItem } from "./types";
 
 // Menú del Control de Especies, en el orden del trabajo: compra → entrega → cuadre del mes.
@@ -17,6 +17,7 @@ export const navItems: NavItem[] = [
 export const othersItems: NavItem[] = [
   { icon: <UsersIcon className="size-6" />, key: "receptores", path: "/receptores", permissions: ["sistema.usar"] },
   { icon: <GearIcon className="size-6" />, key: "catalogos", path: "/catalogos", permissions: ["sistema.usar"] },
+  { icon: <DocIcon className="size-6" />, key: "manual", path: "/manual" },
 ];
 
 // Usuarios y seguridad: roles, permisos por módulo y usuarios
@@ -25,7 +26,8 @@ export const supportItems: NavItem[] = [
   { icon: <UserIcon className="size-6" />, key: "usuarios", path: "/admin/usuarios", permissions: ["seguridad.gestionar"] },
 ];
 
-// primera pantalla a la que puede entrar el usuario (inicio después de iniciar sesión)
+// primera pantalla a la que puede entrar el usuario (inicio después de iniciar sesión);
+// las opciones sin permiso (el manual) no cuentan como pantalla de inicio
 export function primeraPantalla(tiene: (permisos: string[]) => boolean): string {
-  return [...navItems, ...othersItems, ...supportItems].find((i) => i.path && (!i.permissions || tiene(i.permissions)))?.path ?? "/sin-acceso";
+  return [...navItems, ...othersItems, ...supportItems].find((i) => i.path && i.permissions && tiene(i.permissions))?.path ?? "/sin-acceso";
 }
