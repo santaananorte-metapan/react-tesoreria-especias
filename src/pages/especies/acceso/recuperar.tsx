@@ -3,23 +3,28 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { botonAcceso, campoAcceso, MarcoAcceso } from "./marco";
 
-// ¿Olvidó su contraseña?: se escribe el usuario o el correo y llega un enlace al correo registrado.
+// ¿Olvidó su contraseña?: se escribe el correo registrado en el usuario y llega ahí un enlace.
 export default function RecuperarPage() {
-  const [dato, setDato] = useState("");
+  const [correo, setCorreo] = useState("");
   const [error, setError] = useState("");
   const [enviado, setEnviado] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    if (!dato.trim()) {
-      setError("Escriba su usuario o su correo");
+    const valor = correo.trim();
+    if (!valor) {
+      setError("Escriba su correo");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) {
+      setError("Escriba un correo válido");
       return;
     }
     setEnviando(true);
     setError("");
     try {
-      const r = await api<{ message: string }>("/contrasena/olvido", { method: "POST", body: { usuario: dato.trim() } });
+      const r = await api<{ message: string }>("/contrasena/olvido", { method: "POST", body: { email: valor } });
       setEnviado(r.message);
     } catch (err) {
       setError(mensajeError(err));
@@ -39,9 +44,9 @@ export default function RecuperarPage() {
       ) : (
         <form onSubmit={(e) => void enviar(e)} className="space-y-5" noValidate autoComplete="off">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700" htmlFor="dato">Usuario o correo *</label>
-            <input id="dato" name="campo-recuperar" type="text" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100}
-              value={dato} className={campoAcceso(error)} onChange={(e) => { setDato(e.target.value); if (error) setError(""); }} />
+            <label className="mb-1.5 block text-sm font-medium text-gray-700" htmlFor="correo">Correo *</label>
+            <input id="correo" name="correo-recuperar" type="email" inputMode="email" placeholder="nombre@ejemplo.com" autoFocus autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={100}
+              value={correo} className={campoAcceso(error)} onChange={(e) => { setCorreo(e.target.value); if (error) setError(""); }} />
             {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
           </div>
           <p className="text-xs text-gray-500">Si su usuario no tiene correo registrado, pídale al administrador que le asigne una contraseña nueva.</p>
