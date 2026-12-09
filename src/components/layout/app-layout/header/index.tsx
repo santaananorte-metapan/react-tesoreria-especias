@@ -13,7 +13,6 @@ import { HorizontalDotsIcon, MenuTwoIcon, SearchIcon, XIcon } from "@/icons";
 import { cn } from "@/utils";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import BorrarTodo from "./borrar-todo";
 
 export default function AppHeader() {
   const t = useTranslations("header");
@@ -111,7 +110,6 @@ export default function AppHeader() {
               </Field>
             </form>
           </div>
-          {puedeBuscar && <div className="hidden xl:block"><BorrarTodo /></div>}
         </div>
 
         {/* Right side content */}

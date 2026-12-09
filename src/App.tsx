@@ -17,6 +17,7 @@ import ReportesPage from "@/pages/especies/reportes";
 import LoginPage from "@/pages/especies/login";
 import RecuperarPage from "@/pages/especies/acceso/recuperar";
 import RestablecerPage from "@/pages/especies/acceso/restablecer";
+import BitacoraPage from "@/pages/especies/seguridad/bitacora";
 import PermisosPage from "@/pages/especies/seguridad/permisos";
 import RolPermisosPage from "@/pages/especies/seguridad/rol-permisos";
 import RolesPage from "@/pages/especies/seguridad/roles";
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/admin/roles/:id/permisos" element={con(["seguridad.gestionar"], <RolPermisosPage />)} />
         <Route path="/admin/permisos" element={con(["seguridad.gestionar"], <PermisosPage />)} />
         <Route path="/admin/usuarios" element={con(["seguridad.gestionar"], <UsuariosPage />)} />
+        <Route path="/admin/bitacora" element={con(["seguridad.gestionar"], <BitacoraPage />)} />
         <Route path="/usuarios" element={<Navigate to="/admin/usuarios" replace />} />
         <Route path="/sin-acceso" element={con(["__ninguno__"], null)} />
       </Route>

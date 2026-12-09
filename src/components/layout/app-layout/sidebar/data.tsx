@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, BoxIcon, CartIcon, CheckCircleIcon, DocIcon, FilePdfIcon, GearIcon, LockIcon, SearchIcon, TableIcon, UserIcon, UsersIcon } from "@/icons";
+import { ArrowLeftRightIcon, BoxIcon, CartIcon, CheckCircleIcon, ClockIcon, DocIcon, FilePdfIcon, GearIcon, LockIcon, SearchIcon, TableIcon, UserIcon, UsersIcon } from "@/icons";
 import type { NavItem } from "./types";
 
 // Menú del Control de Especies, en el orden del trabajo: compra → entrega → cuadre del mes.
@@ -24,6 +24,7 @@ export const othersItems: NavItem[] = [
 export const supportItems: NavItem[] = [
   { icon: <LockIcon className="size-6" />, key: "roles", path: "/admin/roles", permissions: ["seguridad.gestionar"] },
   { icon: <UserIcon className="size-6" />, key: "usuarios", path: "/admin/usuarios", permissions: ["seguridad.gestionar"] },
+  { icon: <ClockIcon className="size-6" />, key: "bitacora", path: "/admin/bitacora", permissions: ["seguridad.gestionar"] },
 ];
 
 // primera pantalla a la que puede entrar el usuario (inicio después de iniciar sesión);

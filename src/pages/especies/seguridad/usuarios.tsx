@@ -3,6 +3,7 @@ import { PageMeta } from "@/components/shared/page-meta";
 import { api, mensajeError } from "@/lib/api";
 import { cn } from "@/utils";
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { Aviso, btnAzulSuave, btnGris, btnVerde, Encabezado, inputCls, Modal, normalizar } from "./comun";
 import TablaDatos from "./tabla-datos";
 
@@ -84,7 +85,12 @@ export default function UsuariosPage() {
           </span>
         ) },
         { titulo: "Último acceso", ancho: "160px", orden: (u) => u.ultimo_acceso ?? "", celda: (u) => fechaHora(u.ultimo_acceso) },
-        { titulo: "Acciones", ancho: "110px", celda: (u) => <button type="button" className={btnAzulSuave} onClick={() => abrir(u)}>Editar</button> },
+        { titulo: "Acciones", ancho: "200px", celda: (u) => (
+          <div className="flex gap-2">
+            <button type="button" className={btnAzulSuave} onClick={() => abrir(u)}>Editar</button>
+            <Link to={`/admin/bitacora?usuario=${u.id}`} className={btnAzulSuave}>Actividad</Link>
+          </div>
+        ) },
       ]} />
 
       <Modal abierto={editando !== null} alCerrar={() => !guardando && setEditando(null)}
